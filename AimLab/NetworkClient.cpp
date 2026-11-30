@@ -525,7 +525,7 @@ void NetworkClient::NetworkLoop()
     }
 }
 
-bool NetworkClient::RequestGameRoom(Net::RoomId roomId)
+bool NetworkClient::RequestGameRoom(Net::RoomId roomId, const std::string& roomName)
 {
     if (GetCurrentThreadId() != m_ControlThreadId || !IsConnected() || m_PendingRoomRequestId != 0)
         return false;
@@ -534,7 +534,7 @@ bool NetworkClient::RequestGameRoom(Net::RoomId roomId)
     std::uint32_t requestId = NextRequestId();
     bool encoded;
     if (roomId == 0)
-        encoded = Net::PacketCodec::EncodeTcp(Net::CreateRoomRequest{}, requestId, packet);
+        encoded = Net::PacketCodec::EncodeTcp(Net::CreateRoomRequest{roomName}, requestId, packet);
     else
         encoded = Net::PacketCodec::EncodeTcp(Net::JoinRoomRequest{roomId}, requestId, packet);
     if (!encoded)

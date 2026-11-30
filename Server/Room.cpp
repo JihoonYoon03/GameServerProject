@@ -25,10 +25,11 @@ Room::Room()
 	InitializeCriticalSection(&commandCS_);
 }
 
-Room::Room(Net::RoomId roomId, PacketSender sender)
+Room::Room(Net::RoomId roomId, PacketSender sender, const std::string& roomName)
 	: Room()
 {
 	m_state.version.context.roomId = roomId;
+	m_state.roomName = roomName;
 	m_SendPacket = std::move(sender);
 }
 
@@ -144,6 +145,7 @@ void Room::PublishStateEvent(Net::RoomManagementEventType type)
 	Net::RoomManagementEvent event;
 	event.type = type;
 	event.summary.roomId = m_state.version.context.roomId;
+	event.summary.roomName = m_state.roomName;
 	event.summary.playerCount = static_cast<std::uint8_t>(m_vPlayers.size());
 	event.summary.capacity = m_state.capacity;
 	event.summary.state = m_state.state;

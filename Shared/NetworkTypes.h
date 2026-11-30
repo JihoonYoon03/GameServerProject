@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include <string>
 #include <numeric>
 #include <GL/glm/glm.hpp>
 
@@ -164,6 +165,7 @@ namespace Net
 		std::uint8_t playerCount = 0;
 		std::uint8_t capacity = MaxPlayers;
 		GameState state = GameState::Preparing;
+		std::string roomName;
 	};
 
 
@@ -183,6 +185,7 @@ namespace Net
 		MatchRules rules;
 		std::vector<AreaData> vAreas;
 		std::vector<PlayerData> vPlayers;
+		std::string roomName;
 	};
 
 	// 사용: 서버 Room::SendTransformData() / 클라 ShootingScene::RecvTransformData() [선언] / 위치·회전 통합 행렬

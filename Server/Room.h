@@ -67,7 +67,8 @@ public:
 private:
 	void Tick();
 	void SendMatchTime(Net::ServerTimeMs nowMs);
-	void SendGameResults();
+	void FinishMatch(Net::MatchEndReason reason, Net::ServerTimeMs endedAtMs);
+	void SendGameResults(Net::MatchEndReason reason, Net::ServerTimeMs endedAtMs);
 	void ProcessCommands();
 	void ProcessCommand(const Net::RoomCommand& command);
 	void EnterPlayer(const Net::RoomCommand& command, const Net::RoomEnterCommand& enter);

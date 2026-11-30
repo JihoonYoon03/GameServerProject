@@ -6,6 +6,7 @@
 namespace
 {
     constexpr std::size_t RoomsPerPage = 6;
+    constexpr std::size_t MaxRoomNameBytes = 32;
     constexpr float AutoRefreshIntervalSeconds = 1.0f;
     constexpr HudRect JoinButton{-0.82f, -0.78f, -0.30f, -0.59f};
     constexpr HudRect CreateButton{-0.26f, -0.78f, 0.26f, -0.59f};
@@ -62,10 +63,8 @@ void MainScene::UpdateRoomList(std::uint32_t requestId, const Net::RoomListResul
     if (pendingListRequestId_ == 0 || requestId != pendingListRequestId_)
         return;
 
-    bool wasAutoRefresh = autoRefreshPending_;
     // 새로고침으로 행 순서가 바뀌어도 선택했던 방 번호를 유지한다.
     Net::RoomId previousRoom = roomList_.empty() ? 0 : roomList_[selected_].roomId;
-    std::vector<Net::RoomInfo> previousList = roomList_;
     pendingListRequestId_ = 0;
     autoRefreshPending_ = false;
     autoRefreshElapsed_ = 0.0f;
@@ -83,25 +82,60 @@ void MainScene::UpdateRoomList(std::uint32_t requestId, const Net::RoomListResul
             break;
         }
     }
-    bool listChanged = previousList.size() != roomList_.size();
-    for (std::size_t i = 0; !listChanged && i < roomList_.size(); ++i)
-    {
-        const Net::RoomInfo& oldRoom = previousList[i];
-        const Net::RoomInfo& newRoom = roomList_[i];
-        listChanged = oldRoom.roomId != newRoom.roomId || oldRoom.playerCount != newRoom.playerCount
-            || oldRoom.capacity != newRoom.capacity || oldRoom.state != newRoom.state;
-    }
-    if (!wasAutoRefresh || listChanged)
-        ShowRoomList();
-    firstList_ = false;
 }
 
 void MainScene::RequestEntry(Net::RoomId roomId)
 {
-    if (!network_->RequestGameRoom(roomId))
-        throw std::runtime_error("방 입장 요청을 보내지 못했습니다.");
+    if (!network_->RequestGameRoom(roomId, roomNameInput_))
+    {
+        notice_ = "Could not send room request";
+        return;
+    }
     entering_ = true;
     autoRefreshElapsed_ = 0.0f;
+}
+
+void MainScene::BeginRoomNameEntry()
+{
+    editingRoomName_ = true;
+    roomNameInput_.clear();
+    notice_.clear();
+}
+
+bool MainScene::HandleRoomNameKey(unsigned char key)
+{
+    if (!editingRoomName_)
+        return false;
+
+    switch (key)
+    {
+    case 27:
+        editingRoomName_ = false;
+        notice_.clear();
+        break;
+    case '\b':
+        if (!roomNameInput_.empty())
+            roomNameInput_.pop_back();
+        notice_.clear();
+        break;
+    case '\r':
+        if (roomNameInput_.find_first_not_of(' ') == std::string::npos)
+            notice_ = "Enter a room name";
+        else
+        {
+            RequestEntry(0);
+            editingRoomName_ = !entering_;
+        }
+        break;
+    default:
+        if (key >= ' ' && key <= '~' && roomNameInput_.size() < MaxRoomNameBytes)
+        {
+            roomNameInput_.push_back(static_cast<char>(key));
+            notice_.clear();
+        }
+        break;
+    }
+    return true;
 }
 
 bool MainScene::JoinRoom(const Net::RoomEnterResult& result)
@@ -118,7 +152,7 @@ bool MainScene::JoinRoom(const Net::RoomEnterResult& result)
     }
 
     // 갱신 중 방이 사라져도 어느 방에서 입장이 거절됐는지 알 수 있게 한다.
-    std::string roomName = roomList_.empty() ? "Room" : "Room " + std::to_string(roomList_[selected_].roomId);
+    std::string roomName = roomList_.empty() ? "Room" : roomList_[selected_].roomName;
     SearchRoomList();
     switch (result.result)
     {
@@ -196,7 +230,7 @@ bool MainScene::CanJoinSelectedRoom() const
 
 void MainScene::Update(float deltaTime, const Input& input)
 {
-    if (entering_ || IsLeaving())
+    if (editingRoomName_ || entering_ || IsLeaving())
     {
         autoRefreshElapsed_ = 0.0f;
         return;
@@ -206,7 +240,7 @@ void MainScene::Update(float deltaTime, const Input& input)
 
     autoRefreshElapsed_ += std::max(deltaTime, 0.0f);
     if (input.WasPressed('n') || input.WasPressed('N'))
-        RequestEntry(0);
+        BeginRoomNameEntry();
     else if (input.WasPressed('r') || input.WasPressed('R'))
         SearchRoomList(true);
     else if (!roomList_.empty() && (input.WasPressed('w') || input.WasPressed('W')))
@@ -221,12 +255,12 @@ void MainScene::Update(float deltaTime, const Input& input)
 
 void MainScene::PickButton(float x, float y)
 {
-    if (entering_ || IsLeaving() || (pendingListRequestId_ != 0 && !autoRefreshPending_))
+    if (editingRoomName_ || entering_ || IsLeaving() || (pendingListRequestId_ != 0 && !autoRefreshPending_))
         return;
 
     std::size_t first = selected_ / RoomsPerPage * RoomsPerPage;
     if (CreateButton.Contains(x, y))
-        RequestEntry(0);
+        BeginRoomNameEntry();
     else if (RefreshButton.Contains(x, y))
         SearchRoomList(true);
     else if (JoinButton.Contains(x, y) && CanJoinSelectedRoom())
@@ -253,6 +287,14 @@ Hud MainScene::GetHud() const
     Hud hud;
     hud.crosshair = false;
     hud.message = notice_;
+    if (editingRoomName_)
+    {
+        hud.lines.push_back("New room");
+        hud.message = notice_.empty() ? "Enter: Create   Esc: Cancel" : notice_;
+        hud.lobbyButtons.push_back({RoomRow(0), "Name: " + roomNameInput_ + "_", true});
+        return hud;
+    }
+
     bool manualPending = pendingListRequestId_ != 0 && !autoRefreshPending_;
     bool available = !entering_ && !manualPending;
     if (entering_)
@@ -279,7 +321,7 @@ Hud MainScene::GetHud() const
         std::string state = "Waiting";
         if (room.state == Net::GameState::Playing) state = "Playing";
         else if (room.state == Net::GameState::Results) state = "Results";
-        std::string label = "Room " + std::to_string(room.roomId) + "      "
+        std::string label = room.roomName + "      "
             + std::to_string(room.playerCount) + "/" + std::to_string(room.capacity) + "      " + state;
         hud.lobbyButtons.push_back({RoomRow(i), label, available, i == selected_});
     }
@@ -287,46 +329,4 @@ Hud MainScene::GetHud() const
     hud.lobbyButtons.push_back({CreateButton, "New room [N]", available});
     hud.lobbyButtons.push_back({RefreshButton, "Refresh [R]", available});
     return hud;
-}
-
-void MainScene::ShowRoomList() const
-{
-    HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
-    DWORD mode = 0;
-    bool isConsole = GetConsoleMode(console, &mode) != 0;
-    const wchar_t* newline = isConsole ? L"\r\n" : L"\n";
-    std::wostringstream list;
-    list << L"방 목록 (" << roomList_.size() << L"개)" << newline;
-    for (const Net::RoomInfo& room : roomList_)
-    {
-        const wchar_t* state = L"대기";
-        if (room.state == Net::GameState::Playing)
-            state = L"경기 중";
-        else if (room.state == Net::GameState::Results)
-            state = L"결과";
-        list << L"  방 " << room.roomId << L" | " << static_cast<int>(room.playerCount)
-            << L'/' << static_cast<int>(room.capacity) << L"명 | " << state << newline;
-    }
-    if (!firstList_ || !roomList_.empty())
-        list << L"게임 창에서 방과 버튼을 클릭하세요. W/S로 방 선택, Enter로 입장, N으로 새 방 생성, R로 목록 갱신" << newline;
-
-    std::wstring text = list.str();
-    if (isConsole)
-    {
-        // 콘솔에는 코드 페이지와 관계없이 한글을 직접 쓴다.
-        std::cout.flush();
-        DWORD written = 0;
-        if (WriteConsoleW(console, text.data(), static_cast<DWORD>(text.size()), &written, nullptr))
-            return;
-    }
-
-    // 파이프에서는 파워셸의 출력 인코딩으로 바꿔 게임 실행 중에도 목록을 전달한다.
-    UINT codePage = GetConsoleOutputCP();
-    if (codePage == 0)
-        codePage = GetACP();
-    int length = static_cast<int>(text.size());
-    int bytes = WideCharToMultiByte(codePage, 0, text.data(), length, nullptr, 0, nullptr, nullptr);
-    std::string output(bytes, '\0');
-    if (bytes > 0 && WideCharToMultiByte(codePage, 0, text.data(), length, output.data(), bytes, nullptr, nullptr))
-        std::cout << output << std::flush;
 }

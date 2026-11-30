@@ -100,6 +100,7 @@ namespace Net
 	struct CreateRoomRequest
 	{
 		static constexpr TcpType type = TcpType::CreateRoomRequest;
+		std::string roomName;
 	};
 
 	struct JoinRoomRequest

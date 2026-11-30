@@ -63,6 +63,7 @@ private:
 	Net::ServerTimeMs endsAtMs_ = 0;
 	Net::ServerTimeMs matchTimeReceivedAtMs_ = 0;
 	std::vector<Net::PlayerResult> finalResults_;
+	Net::MatchEndReason matchEndReason_ = Net::MatchEndReason::TimeLimit;
 
 	struct RemoteTarget
 	{

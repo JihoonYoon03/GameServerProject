@@ -376,11 +376,12 @@ void ShootingScene::UpdateReadyInput(const Input& input)
 		return;
 
 	bool lastReady = pendingReadyChanges_.empty() ? player->ready == Net::ReadyState::Ready : pendingReadyChanges_.back().ready;
-	if (nextMatch && lastReady)
+	if (nextMatch && (!pendingReadyChanges_.empty() ||
+		(lastReady && roomState_.vPlayers.size() > 1)))
 		return;
 	Net::ReadyChangeRequest request;
 	request.roomId = roomState_.version.context.roomId;
-	request.ready = lastReady ? 0 : 1;
+	request.ready = nextMatch || !lastReady ? 1 : 0;
 	std::uint32_t requestId = network_->NextRequestId();
 	Net::PacketData packet;
 	if (!Net::PacketCodec::EncodeTcp(request, requestId, packet) || !network_->SendPacket(packet))
@@ -412,7 +413,7 @@ Hud ShootingScene::ShowReadyUI() const
 {
 	Hud hud;
 	hud.crosshair = false;
-	hud.lines.push_back("Room " + std::to_string(roomState_.version.context.roomId) + "    "
+	hud.lines.push_back(roomState_.roomName + "    "
 		+ std::to_string(roomState_.vPlayers.size()) + "/" + std::to_string(roomState_.capacity));
 	hud.readyButton = "Loading...";
 	for (const Net::PlayerData& player : roomState_.vPlayers)
@@ -438,6 +439,8 @@ Hud ShootingScene::ShowReadyUI() const
 	}
 	if (readyChangeRejected_)
 		hud.message = "Server declined the change. Try again.";
+	else if (roomState_.vPlayers.size() < Net::MinPlayersToStart)
+		hud.message = "At least " + std::to_string(Net::MinPlayersToStart) + " players needed";
 	else
 		hud.message = "Starts when everyone is ready";
 	return hud;
@@ -453,7 +456,9 @@ Hud ShootingScene::GetHud() const
 		Hud hud;
 		hud.crosshair = false;
 		hud.showResults = true;
-		hud.message = "Match results (hits - shots / 2)";
+		hud.message = !finalResults_.empty() && matchEndReason_ == Net::MatchEndReason::TooFewPlayers
+			? "Match ended: one player remains"
+			: "Match results (hits - shots / 2)";
 		for (const Net::PlayerResult& player : finalResults_)
 		{
 			std::string marker = player.sessionToken == sessionToken_ ? "-> " : "   ";
@@ -468,6 +473,14 @@ Hud ShootingScene::GetHud() const
 		}
 		if (finalResults_.empty())
 			hud.lines.push_back("Waiting for results...");
+		if (roomState_.vPlayers.size() == 1)
+		{
+			hud.lines.push_back(pendingReadyChanges_.empty()
+				? "Press R to return to the ready room"
+				: "Returning to the ready room...");
+			return hud;
+		}
+
 		std::size_t readyCount = 0;
 		bool localReady = false;
 		for (const Net::PlayerData& player : roomState_.vPlayers)
@@ -591,8 +604,17 @@ void ShootingScene::OnRoomStateChanged(const Net::RoomStateData& state)
 			&& !Net::IsNewerSequence(state.version.revision, roomState_.version.revision)))
 		return;
 
+	bool returnedToReadyRoom = roomState_.state == Net::GameState::Results &&
+		state.state == Net::GameState::Preparing;
 	roomState_ = state;
-	ConfirmReadyChange();
+	if (returnedToReadyRoom)
+	{
+		pendingReadyChanges_ = {};
+		readyChangeRejected_ = false;
+		finalResults_.clear();
+	}
+	else
+		ConfirmReadyChange();
 	RemoveDepartedRemotePlayers();
 	if (state.state == Net::GameState::Results)
 		ApplyTargetSnapshot({});
@@ -774,6 +796,7 @@ void ShootingScene::RecvGameResults(const Net::GameResults& result)
 	OnRoomStateChanged(result.room);
 	endsAtMs_ = result.endedAtMs;
 	finalResults_ = result.players;
+	matchEndReason_ = result.reason;
 	for (const Net::PlayerResult& player : finalResults_)
 	{
 		if (player.sessionToken == sessionToken_)

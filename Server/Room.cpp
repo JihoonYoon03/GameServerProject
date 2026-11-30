@@ -25,10 +25,11 @@ Room::Room()
 	InitializeCriticalSection(&commandCS_);
 }
 
-Room::Room(Net::RoomId roomId, PacketSender sender)
+Room::Room(Net::RoomId roomId, PacketSender sender, const std::string& roomName)
 	: Room()
 {
 	m_state.version.context.roomId = roomId;
+	m_state.roomName = roomName;
 	m_SendPacket = std::move(sender);
 }
 
@@ -144,6 +145,7 @@ void Room::PublishStateEvent(Net::RoomManagementEventType type)
 	Net::RoomManagementEvent event;
 	event.type = type;
 	event.summary.roomId = m_state.version.context.roomId;
+	event.summary.roomName = m_state.roomName;
 	event.summary.playerCount = static_cast<std::uint8_t>(m_vPlayers.size());
 	event.summary.capacity = m_state.capacity;
 	event.summary.state = m_state.state;
@@ -181,6 +183,11 @@ void Room::RemovePlayerFromRoom(const Net::SessionToken& token)
 			m_state.vPlayers.clear();
 			PublishStateEvent(Net::RoomManagementEventType::RoomEmpty);
 			RequestStop();
+		}
+		else if (m_state.state == Net::GameState::Playing && m_vPlayers.size() == 1)
+		{
+			targets_->ClearTargets();
+			FinishMatch(Net::MatchEndReason::TooFewPlayers, GetTickCount64());
 		}
 		else
 		{
@@ -233,6 +240,15 @@ void Room::SetPlayerReady(const Net::RoomCommand& command, bool ready)
 			return;
 		}
 
+		if (ready && m_state.state == Net::GameState::Results && m_vPlayers.size() == 1)
+		{
+			m_state.state = Net::GameState::Preparing;
+			data.ready = Net::ReadyState::Waiting;
+			++m_state.version.revision;
+			SendRoomState();
+			return;
+		}
+
 		Net::ReadyState next = ready ? Net::ReadyState::Ready : Net::ReadyState::Waiting;
 		if (data.ready == next)
 			return;
@@ -246,9 +262,7 @@ void Room::SetPlayerReady(const Net::RoomCommand& command, bool ready)
 
 bool Room::AreAllPlayersReady() const
 {
-	// 결과 화면에서는 현재 방에 남아 있는 참가자가 모두 준비하면 재시작한다.
-	std::size_t minimumPlayers = m_state.state == Net::GameState::Results ? 1 : Net::MinPlayersToStart;
-	if (m_vPlayers.size() < minimumPlayers || m_vPlayers.size() > Net::MaxPlayers)
+	if (m_vPlayers.size() < Net::MinPlayersToStart || m_vPlayers.size() > Net::MaxPlayers)
 		return false;
 	for (const ClientPlayer& player : m_vPlayers)
 	{
@@ -540,15 +554,10 @@ void Room::Tick()
 	if (m_state.state == Net::GameState::Playing)
 	{
 		Net::GameState state = stageController_.UpdateMatch(m_state.rules, *targets_, nowMs);
-		if (state != m_state.state)
+		if (state == Net::GameState::Results)
 		{
-			m_state.state = state;
-			for (ClientPlayer& player : m_vPlayers)
-				player.m_PlayerData.ready = Net::ReadyState::Waiting;
 			++m_state.version.revision;
-			SendRoomState();
-			SendGameResults();
-			SendTargetPositions(nowMs);
+			FinishMatch(Net::MatchEndReason::TimeLimit, stageController_.GetEndsAtMs());
 		}
 	}
 
@@ -578,13 +587,24 @@ void Room::SendMatchTime(Net::ServerTimeMs nowMs)
 		m_SendPacket(Net::SendRequest{player.m_sessionToken, packet});
 }
 
-void Room::SendGameResults()
+void Room::FinishMatch(Net::MatchEndReason reason, Net::ServerTimeMs endedAtMs)
+{
+	m_state.state = Net::GameState::Results;
+	for (ClientPlayer& player : m_vPlayers)
+		player.m_PlayerData.ready = Net::ReadyState::Waiting;
+	SendRoomState();
+	SendGameResults(reason, endedAtMs);
+	SendTargetPositions(endedAtMs);
+}
+
+void Room::SendGameResults(Net::MatchEndReason reason, Net::ServerTimeMs endedAtMs)
 {
 	if (!m_SendPacket) return;
 
 	Net::GameResults result;
 	result.room = m_state;
-	result.endedAtMs = stageController_.GetEndsAtMs();
+	result.endedAtMs = endedAtMs;
+	result.reason = reason;
 	result.players = stageController_.JudgeWhoWins(result.room.vPlayers);
 
 	Net::PacketData packet;

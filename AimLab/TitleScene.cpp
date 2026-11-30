@@ -21,7 +21,7 @@ Hud TitleScene::GetHud() const
 	hud.crosshair = false;
 	hud.showTitle = true;
 	hud.titlePromptVisible = connecting_ || blinkTime_ < 0.6f;
-	hud.titlePrompt = connecting_ ? "Connecting..." : "Tab Space To Start";
+	hud.titlePrompt = connecting_ ? "Connecting..." : "Press Space to connect";
 	hud.lines.push_back("Server IP: " + serverAddress_);
 	hud.message = notice_;
 	return hud;

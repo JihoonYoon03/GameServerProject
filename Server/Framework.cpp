@@ -109,39 +109,42 @@ namespace
             memchr(buffer, '\n', read) != nullptr || memchr(buffer, '\r', read) != nullptr;
     }
 
-    void PrintServerAddresses()
+    bool ReadPort(const char* text, std::uint16_t& port)
     {
-        char host[256]{};
-        addrinfo hints{};
-        hints.ai_family = AF_INET;
-        hints.ai_socktype = SOCK_STREAM;
-        addrinfo* addresses = nullptr;
-        if (gethostname(host, sizeof(host)) != 0 || getaddrinfo(host, nullptr, &hints, &addresses) != 0)
+        unsigned int value = 0;
+        if (*text == '\0')
+            return false;
+        for (const char* current = text; *current != '\0'; ++current)
         {
-            printf("Could not determine server IPv4 address.\n");
-            return;
+            if (*current < '0' || *current > '9')
+                return false;
+            value = value * 10 + (*current - '0');
+            if (value > 65535)
+                return false;
         }
-        for (addrinfo* entry = addresses; entry; entry = entry->ai_next)
-        {
-            auto* address = reinterpret_cast<sockaddr_in*>(entry->ai_addr);
-            char ip[INET_ADDRSTRLEN]{};
-            if (InetNtopA(AF_INET, &address->sin_addr, ip, sizeof(ip)))
-                printf("Server IPv4: %s\n", ip);
-        }
-        freeaddrinfo(addresses);
+        if (value == 0)
+            return false;
+        port = static_cast<std::uint16_t>(value);
+        return true;
     }
 }
 
-int main()
+int main(int argc, char* argv[])
 {
+    std::uint16_t tcpPort = 0;
+    std::uint16_t udpPort = 0;
+    if (argc != 3 || !ReadPort(argv[1], tcpPort) || !ReadPort(argv[2], udpPort))
+    {
+        printf("Usage: Server.exe TCP_PORT UDP_PORT (1-65535)\n");
+        return 1;
+    }
     Framework framework;
-    if (!framework.StartServer(Net::TcpPort, Net::UdpPort))
+    if (!framework.StartServer(tcpPort, udpPort))
     {
         printf("Server start failed.\n");
         return 1;
     }
-    PrintServerAddresses();
-    printf("Server started: TCP %u / UDP %u. Press Enter to stop.\n", Net::TcpPort, Net::UdpPort);
+    printf("Server started: TCP %u / UDP %u. Press Enter to stop.\n", tcpPort, udpPort);
     framework.RunServer(StopFromInput);
     framework.StopServer();
     return 0;

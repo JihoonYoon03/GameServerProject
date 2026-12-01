@@ -14,8 +14,6 @@
 
 namespace Net
 {
-	inline constexpr std::uint16_t TcpPort = 5000;
-	inline constexpr std::uint16_t UdpPort = 5001;
 	using RoomId = std::uint32_t;
 	using MatchId = std::uint32_t;
 	using MembershipId = std::uint32_t;

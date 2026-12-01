@@ -21,7 +21,7 @@ public:
 	RoomManager& operator=(const RoomManager&) = delete;
 
 	// 방의 입장 정보는 서버 메인이 확인해서 전달한다.
-	Net::RoomId CreateGameRoom(const Net::SessionToken& creator, const std::string& roomName,
+	Net::RoomId CreateGameRoom(const Net::SessionToken& creator,
 		Net::MembershipId membershipId, bool UDPRegistered, std::uint32_t requestId = 0);
 	bool JoinGameRoom(Net::RoomId roomId, const Net::SessionToken& token,
 		Net::MembershipId membershipId, bool UDPRegistered, std::uint32_t requestId);

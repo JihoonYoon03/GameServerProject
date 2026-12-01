@@ -429,7 +429,7 @@ void NetworkServer::RejectRoomEntry(Client& client, std::uint32_t requestId, Net
 		client.QueueSend(packet);
 }
 
-void NetworkServer::RequestRoomEntry(Client& client, const Net::TcpHeader& header, Net::RoomId roomId, const std::string& roomName)
+void NetworkServer::RequestRoomEntry(Client& client, const Net::TcpHeader& header, Net::RoomId roomId)
 {
 	Net::ErrorCode error;
 	if (client.GetRoomId() != 0)
@@ -443,7 +443,7 @@ void NetworkServer::RequestRoomEntry(Client& client, const Net::TcpHeader& heade
 		Net::MembershipId membership = client.m_nNextMembershipId;
 		if (header.type == Net::TcpType::CreateRoomRequest)
 		{
-			roomId = m_pRoomManager->CreateGameRoom(client.GetSessionToken(), roomName, membership, true, header.requestId);
+			roomId = m_pRoomManager->CreateGameRoom(client.GetSessionToken(), membership, true, header.requestId);
 			error = roomId != 0 ? Net::ErrorCode::Ok : Net::ErrorCode::ServerFull;
 		}
 		else
@@ -511,7 +511,7 @@ void NetworkServer::DispatchPacket(const Net::SessionToken& verifiedSender, cons
 			if (!Net::PacketCodec::ReadMessage(header.type, messageBytes, messageSize, request))
 				return;
 
-			RequestRoomEntry(*sender, header, 0, request.roomName);
+			RequestRoomEntry(*sender, header, 0);
 			return;
 		}
 		if (header.type == Net::TcpType::JoinRoomRequest)

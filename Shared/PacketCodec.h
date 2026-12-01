@@ -238,26 +238,10 @@ namespace Net
             return Serialize(io, value.sessionToken) && Serialize(io, value.stats)
                 && Serialize(io, value.rank) && value.rank <= MaxPlayers;
         }
-        inline bool SerializeRoomName(PacketStream& io, std::string& name)
-        {
-            if (!io.reading && name.size() > UINT8_MAX)
-                return false;
-            std::uint8_t length = static_cast<std::uint8_t>(name.size());
-            if (!Serialize(io, length))
-                return false;
-            if (io.reading)
-                name.resize(length);
-            for (char& letter : name)
-                if (!io.Value(&letter, 1))
-                    return false;
-            return true;
-        }
-
         inline bool Serialize(PacketStream& io, RoomInfo& value)
         {
             return Serialize(io, value.roomId) && Serialize(io, value.playerCount)
                 && Serialize(io, value.capacity) && Serialize(io, value.state)
-                && SerializeRoomName(io, value.roomName)
                 && value.playerCount <= value.capacity && value.capacity <= MaxPlayers && Valid(value.state);
         }
         inline bool Serialize(PacketStream& io, PlayerData& value)
@@ -292,7 +276,6 @@ namespace Net
                 && Serialize(io, value.capacity) && Serialize(io, value.rules)
                 && SerializeList(io, value.vAreas, MaxPlayers)
                 && SerializeList(io, value.vPlayers, MaxPlayers)
-                && SerializeRoomName(io, value.roomName)
                 && value.capacity <= MaxPlayers && Valid(value.state);
         }
         inline bool Serialize(PacketStream& io, PlayerTransformEntry& value)
@@ -347,9 +330,9 @@ namespace Net
         {
             return SerializeList(io, value.rooms, MaxRooms);
         }
-        inline bool Serialize(PacketStream& io, CreateRoomRequest& value)
+        inline bool Serialize(PacketStream&, CreateRoomRequest&)
         {
-            return SerializeRoomName(io, value.roomName);
+            return true;
         }
         inline bool Serialize(PacketStream& io, JoinRoomRequest& value)
         {

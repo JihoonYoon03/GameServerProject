@@ -25,7 +25,7 @@ public:
 	using PacketSender = Net::PacketSender;
 
 	Room();
-	Room(Net::RoomId roomId, PacketSender sender, const std::string& roomName = {});
+	Room(Net::RoomId roomId, PacketSender sender);
 	Room(Net::MatchContext context, Target& targets,
 		std::vector<TargetRecipient> recipients, PacketSender sender);
 	~Room();

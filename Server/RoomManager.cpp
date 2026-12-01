@@ -13,7 +13,7 @@ RoomManager::~RoomManager()
 	StopRooms();
 }
 
-Net::RoomId RoomManager::CreateGameRoom(const Net::SessionToken& creator, const std::string& roomName,
+Net::RoomId RoomManager::CreateGameRoom(const Net::SessionToken& creator,
 	Net::MembershipId membershipId, bool UDPRegistered, std::uint32_t requestId)
 {
 	if (stopping_ || !sendPacket_ || !Net::IsValidSessionToken(creator) || membershipId == 0
@@ -23,11 +23,10 @@ Net::RoomId RoomManager::CreateGameRoom(const Net::SessionToken& creator, const 
 	Net::RoomId roomId = nextRoomId_++;
 	try
 	{
-		std::unique_ptr<Room> room = std::make_unique<Room>(roomId, sendPacket_, roomName);
+		std::unique_ptr<Room> room = std::make_unique<Room>(roomId, sendPacket_);
 		auto roomEntry = rooms_.emplace(roomId, std::move(room)).first;
 		Net::RoomInfo summary;
 		summary.roomId = roomId;
-		summary.roomName = roomName;
 		roomSummaries_.emplace(roomId, summary);
 		if (JoinGameRoom(roomId, creator, membershipId, UDPRegistered, requestId) &&
 			roomEntry->second->StartRoomThread())

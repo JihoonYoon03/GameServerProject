@@ -9,7 +9,7 @@ class MainScene;
 class Framework
 {
 public:
-	Framework(std::string serverAddress, std::uint16_t tcpPort);
+	explicit Framework(std::string serverAddress);
 	~Framework();
 	int Run(int argc, char** argv, std::unique_ptr<Scene> scene);
 
@@ -38,7 +38,6 @@ private:
 	static void CloseCallback();
 
 	std::string serverAddress_;
-	std::uint16_t tcpPort_;
 	std::unique_ptr<NetworkClient> network_;
 	bool sceneInitialized_ = false;
 	std::unique_ptr<MainScene> roomMenu_;

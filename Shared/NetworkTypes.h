@@ -9,11 +9,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include <string>
 #include <numeric>
 #include <GL/glm/glm.hpp>
 
 namespace Net
 {
+	inline constexpr std::uint16_t TcpPort = 5000;
+	inline constexpr std::uint16_t UdpPort = 5001;
 	using RoomId = std::uint32_t;
 	using MatchId = std::uint32_t;
 	using MembershipId = std::uint32_t;
@@ -162,6 +165,7 @@ namespace Net
 		std::uint8_t playerCount = 0;
 		std::uint8_t capacity = MaxPlayers;
 		GameState state = GameState::Preparing;
+		std::string roomName;
 	};
 
 
@@ -181,6 +185,7 @@ namespace Net
 		MatchRules rules;
 		std::vector<AreaData> vAreas;
 		std::vector<PlayerData> vPlayers;
+		std::string roomName;
 	};
 
 	// 사용: 서버 Room::SendTransformData() / 클라 ShootingScene::RecvTransformData() [선언] / 위치·회전 통합 행렬

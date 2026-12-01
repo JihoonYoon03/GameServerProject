@@ -25,7 +25,7 @@ public:
 	using PacketSender = Net::PacketSender;
 
 	Room();
-	Room(Net::RoomId roomId, PacketSender sender);
+	Room(Net::RoomId roomId, PacketSender sender, const std::string& roomName = {});
 	Room(Net::MatchContext context, Target& targets,
 		std::vector<TargetRecipient> recipients, PacketSender sender);
 	~Room();
@@ -67,7 +67,8 @@ public:
 private:
 	void Tick();
 	void SendMatchTime(Net::ServerTimeMs nowMs);
-	void SendGameResults();
+	void FinishMatch(Net::MatchEndReason reason, Net::ServerTimeMs endedAtMs);
+	void SendGameResults(Net::MatchEndReason reason, Net::ServerTimeMs endedAtMs);
 	void ProcessCommands();
 	void ProcessCommand(const Net::RoomCommand& command);
 	void EnterPlayer(const Net::RoomCommand& command, const Net::RoomEnterCommand& enter);

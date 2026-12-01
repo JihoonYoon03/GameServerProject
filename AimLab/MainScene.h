@@ -20,14 +20,15 @@ public:
     bool IsLeaving() const;
     const char* LeaveButtonText() const;
     void PickButton(float x, float y);
+    bool HandleRoomNameKey(unsigned char key);
     void DrawText(const std::string& text, float x, float y);
 
 private:
     void SearchRoomList(bool manual);
-    void ShowRoomList() const;
     void SelectRoom(std::size_t index);
     bool CanJoinSelectedRoom() const;
     void RequestEntry(Net::RoomId roomId);
+    void BeginRoomNameEntry();
     NetworkClient* network_;
     std::vector<Net::RoomInfo> roomList_;
     std::uint32_t pendingListRequestId_ = 0;
@@ -37,7 +38,8 @@ private:
     std::uint32_t pendingLeaveRequestId_ = 0;
     bool leaveFailed_ = false;
     std::size_t selected_ = 0;
-    bool firstList_ = true;
+    bool editingRoomName_ = false;
+    std::string roomNameInput_;
     bool entering_ = false;
     std::string notice_;
 };

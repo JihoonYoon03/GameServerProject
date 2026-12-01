@@ -27,7 +27,7 @@ public:
     bool StartNetwork();
     void NetworkLoop();
     // 방 번호 0은 새 방 생성, 나머지는 해당 방 입장 요청이다.
-    bool RequestGameRoom(Net::RoomId roomId);
+    bool RequestGameRoom(Net::RoomId roomId, const std::string& roomName = "Room");
     // 퇴장 요청을 보냈으면 요청 번호를, 실패하면 0을 돌려준다.
     std::uint32_t RequestLeaveRoom(Net::RoomId roomId);
     bool SendPacket(const Net::PacketData& packet);

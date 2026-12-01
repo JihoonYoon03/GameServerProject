@@ -8,8 +8,8 @@
 
 Framework* Framework::current_ = nullptr;
 
-Framework::Framework(std::string serverAddress, std::uint16_t tcpPort)
-	: serverAddress_(std::move(serverAddress)), tcpPort_(tcpPort)
+Framework::Framework(std::string serverAddress)
+	: serverAddress_(std::move(serverAddress))
 {
 }
 
@@ -100,6 +100,7 @@ namespace
 		glLineWidth(1.7f);
 		glColor3f(0.94f, 0.96f, 0.98f);
 		DrawText(hud.lines.front(), -0.82f, 0.68f, 0.00070f);
+		if (hud.lobbyButtons.size() > 1)
 		DrawText("W/S: select", -0.82f, 0.565f, 0.00039f);
 		for (const HudButton& button : hud.lobbyButtons)
 		{
@@ -293,7 +294,7 @@ void Framework::BeginConnection()
 	try
 	{
 		network_ = std::make_unique<NetworkClient>();
-		if (!network_->ConnectServer(serverAddress_, tcpPort_) || !network_->StartNetwork())
+		if (!network_->ConnectServer(serverAddress_, Net::TcpPort) || !network_->StartNetwork())
 			ReturnToTitle("Connection failed. Check the server IP and try again.");
 	}
 	catch (const std::exception& error)
@@ -801,6 +802,10 @@ void Framework::ReshapeCallback(int width, int height)
 
 void Framework::KeyDownCallback(unsigned char key, int, int)
 {
+	MainScene* lobby = dynamic_cast<MainScene*>(current_->scene_.get());
+	if (lobby && lobby->HandleRoomNameKey(key))
+		return;
+
 	if (key == 'q')
 	{
 		current_->Close();

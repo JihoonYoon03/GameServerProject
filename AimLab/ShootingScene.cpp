@@ -830,8 +830,14 @@ void ShootingScene::SendPlayerTransform()
 	request.packetData.inputSequence = inputSequence_;
 	request.packetData.pose = player_->GetNetworkPose();
 	Net::PacketData packet;
-	if (!Net::PacketCodec::EncodeUdp(request, packet) || !network_->SendPacket(packet))
+	if (!Net::PacketCodec::EncodeUdp(request, packet))
 		throw std::runtime_error("Failed to send player pose");
+	if (!network_->SendPacket(packet))
+	{
+		if (network_->IsDisconnected())
+			return;
+		throw std::runtime_error("Failed to send player pose");
+	}
 	//서버가 돌려준 순번으로 전송 당시 위치를 찾기 위해 저장. 나머지 연산으로 최근 64칸을 재사용.
 	SentPosition& sent = sentPositions_[inputSequence_ % sentPositions_.size()];
 	sent = {inputSequence_, request.packetData.pose.position, true};
@@ -929,8 +935,14 @@ void ShootingScene::SendShoot()
 	request.shooterTransform = shotTransform_;
 	request.origin = shot_.origin;
 	Net::PacketData packet;
-	if (!Net::PacketCodec::EncodeTcp(request, network_->NextRequestId(), packet) || !network_->SendPacket(packet))
+	if (!Net::PacketCodec::EncodeTcp(request, network_->NextRequestId(), packet))
 		throw std::runtime_error("Failed to send shot");
+	if (!network_->SendPacket(packet))
+	{
+		if (network_->IsDisconnected())
+			return;
+		throw std::runtime_error("Failed to send shot");
+	}
 }
 
 void ShootingScene::RecvShootResult(const Net::ShotResolved& result)

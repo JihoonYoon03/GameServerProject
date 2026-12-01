@@ -22,8 +22,8 @@ public:
 
     //큐에 패킷 등록
     void QueueSend(Net::PacketData& data);
-    //큐의 패킷을 실제로 보내고, 송신 완료한 패킷은 삭제
-    void FlushSend();
+    //큐의 패킷을 실제로 보내고, 송신 완료한 패킷은 삭제. 치명적 소켓 오류 시 false 반환.
+    bool FlushSend();
 
     //접속 소켓의 소유권을 넘겨받고 발급받은 토큰을 저장
     void SetConnection(SOCKET socket, const Net::SessionToken& token)

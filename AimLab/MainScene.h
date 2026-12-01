@@ -41,5 +41,6 @@ private:
     bool editingRoomName_ = false;
     std::string roomNameInput_;
     bool entering_ = false;
+    std::string enteringRoomName_;
     std::string notice_;
 };

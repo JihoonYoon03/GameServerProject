@@ -238,19 +238,26 @@ namespace Net
             return Serialize(io, value.sessionToken) && Serialize(io, value.stats)
                 && Serialize(io, value.rank) && value.rank <= MaxPlayers;
         }
-        inline bool SerializeRoomName(PacketStream& io, std::string& name)
+        inline bool SerializeRoomName(PacketStream& io, std::string& name, bool requireNonBlank = false)
         {
-            if (!io.reading && name.size() > UINT8_MAX)
+            if (!io.reading && name.size() > MaxRoomNameBytes)
                 return false;
-            std::uint8_t length = static_cast<std::uint8_t>(name.size());
-            if (!Serialize(io, length))
+            std::uint8_t length = io.reading ? 0 : static_cast<std::uint8_t>(name.size());
+            if (!Serialize(io, length) || length > MaxRoomNameBytes)
                 return false;
             if (io.reading)
                 name.resize(length);
+            bool hasVisibleChar = false;
             for (char& letter : name)
+            {
                 if (!io.Value(&letter, 1))
                     return false;
-            return true;
+                if (letter < ' ' || letter > '~')
+                    return false;
+                if (letter != ' ')
+                    hasVisibleChar = true;
+            }
+            return !requireNonBlank || (length > 0 && hasVisibleChar);
         }
 
         inline bool Serialize(PacketStream& io, RoomInfo& value)
@@ -349,7 +356,7 @@ namespace Net
         }
         inline bool Serialize(PacketStream& io, CreateRoomRequest& value)
         {
-            return SerializeRoomName(io, value.roomName);
+            return SerializeRoomName(io, value.roomName, true);
         }
         inline bool Serialize(PacketStream& io, JoinRoomRequest& value)
         {

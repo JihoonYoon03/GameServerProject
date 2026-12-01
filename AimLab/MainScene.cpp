@@ -6,7 +6,6 @@
 namespace
 {
     constexpr std::size_t RoomsPerPage = 6;
-    constexpr std::size_t MaxRoomNameBytes = 32;
     constexpr float AutoRefreshIntervalSeconds = 1.0f;
     constexpr HudRect JoinButton{-0.82f, -0.78f, -0.30f, -0.59f};
     constexpr HudRect CreateButton{-0.26f, -0.78f, 0.26f, -0.59f};
@@ -64,7 +63,8 @@ void MainScene::UpdateRoomList(std::uint32_t requestId, const Net::RoomListResul
         return;
 
     // 새로고침으로 행 순서가 바뀌어도 선택했던 방 번호를 유지한다.
-    Net::RoomId previousRoom = roomList_.empty() ? 0 : roomList_[selected_].roomId;
+    Net::RoomId previousRoom = (!roomList_.empty() && selected_ < roomList_.size())
+        ? roomList_[selected_].roomId : 0;
     pendingListRequestId_ = 0;
     autoRefreshPending_ = false;
     autoRefreshElapsed_ = 0.0f;
@@ -86,12 +86,28 @@ void MainScene::UpdateRoomList(std::uint32_t requestId, const Net::RoomListResul
 
 void MainScene::RequestEntry(Net::RoomId roomId)
 {
+    std::string targetName = "Room";
+    if (roomId == 0)
+        targetName = roomNameInput_;
+    else
+    {
+        for (const Net::RoomInfo& room : roomList_)
+        {
+            if (room.roomId == roomId)
+            {
+                targetName = room.roomName;
+                break;
+            }
+        }
+    }
+
     if (!network_->RequestGameRoom(roomId, roomNameInput_))
     {
         notice_ = "Could not send room request";
         return;
     }
     entering_ = true;
+    enteringRoomName_ = std::move(targetName);
     autoRefreshElapsed_ = 0.0f;
 }
 
@@ -128,7 +144,7 @@ bool MainScene::HandleRoomNameKey(unsigned char key)
         }
         break;
     default:
-        if (key >= ' ' && key <= '~' && roomNameInput_.size() < MaxRoomNameBytes)
+        if (key >= ' ' && key <= '~' && roomNameInput_.size() < Net::MaxRoomNameBytes)
         {
             roomNameInput_.push_back(static_cast<char>(key));
             notice_.clear();
@@ -143,6 +159,8 @@ bool MainScene::JoinRoom(const Net::RoomEnterResult& result)
     if (!entering_)
         return false;
     entering_ = false;
+    std::string roomName = enteringRoomName_.empty() ? "Room" : std::move(enteringRoomName_);
+    enteringRoomName_.clear();
     if (result.result == Net::ErrorCode::Ok)
     {
         roomId_ = result.room.version.context.roomId;
@@ -151,8 +169,6 @@ bool MainScene::JoinRoom(const Net::RoomEnterResult& result)
         return true;
     }
 
-    // 갱신 중 방이 사라져도 어느 방에서 입장이 거절됐는지 알 수 있게 한다.
-    std::string roomName = roomList_.empty() ? "Room" : roomList_[selected_].roomName;
     SearchRoomList();
     switch (result.result)
     {
@@ -222,7 +238,7 @@ void MainScene::SelectRoom(std::size_t index)
 
 bool MainScene::CanJoinSelectedRoom() const
 {
-    if (roomList_.empty())
+    if (selected_ >= roomList_.size())
         return false;
     const Net::RoomInfo& room = roomList_[selected_];
     return room.state == Net::GameState::Preparing && room.playerCount < room.capacity;

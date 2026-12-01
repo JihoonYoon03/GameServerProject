@@ -191,6 +191,13 @@ void Room::RemovePlayerFromRoom(const Net::SessionToken& token)
 		}
 		else
 		{
+			if (m_state.state == Net::GameState::Results && m_vPlayers.size() == 1)
+			{
+				m_state.state = Net::GameState::Preparing;
+				Net::PlayerData& remaining = m_vPlayers.front().m_PlayerData;
+				remaining.ready = remaining.mapLoaded != 0
+					? Net::ReadyState::Waiting : Net::ReadyState::Connecting;
+			}
 			SendRoomState();
 			StartGameIfReady();
 		}

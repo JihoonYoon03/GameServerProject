@@ -16,7 +16,7 @@ public:
 	NetworkServer& operator=(const NetworkServer&) = delete;
 	void SetRoomManager(RoomManager* manager) { m_pRoomManager = manager; }
 	void FlushSendQueue();
-	void SendTcpPending(Client& client);
+	bool SendTcpPending(Client& client);
 	// 생성한 제어 스레드에서 시작과 정리, 소멸을 수행한다.
 	bool StartNetwork(std::uint16_t tcpPort, std::uint16_t udpPort);
 	void NetworkLoop(const std::function<bool()>& shouldStop = {});

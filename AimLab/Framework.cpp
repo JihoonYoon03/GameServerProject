@@ -262,13 +262,27 @@ void Framework::Tick()
 		return;
 	}
 
-	if (roomMenu_ && (input_.leaveClicked || input_.WasPressed('l') || input_.WasPressed('L')))
-		roomMenu_->ExitRoom();
-	// 같은 방의 화면 전환에서는 퇴장 입력을 처리한 뒤 나머지 프레임 입력을 비운다.
-	if (menuCursorWasActive != menuCursorActive_)
-		input_.EndFrame();
-	if (!roomMenu_ || !roomMenu_->IsLeaving())
-		scene_->Update(elapsed, input_);
+	try
+	{
+		if (roomMenu_ && (input_.leaveClicked || input_.WasPressed('l') || input_.WasPressed('L')))
+			roomMenu_->ExitRoom();
+		// 같은 방의 화면 전환에서는 퇴장 입력을 처리한 뒤 나머지 프레임 입력을 비운다.
+		if (menuCursorWasActive != menuCursorActive_)
+			input_.EndFrame();
+		if (!roomMenu_ || !roomMenu_->IsLeaving())
+			scene_->Update(elapsed, input_);
+	}
+	catch (const std::exception& error)
+	{
+		std::cerr << error.what() << '\n';
+		if (network_ != nullptr)
+		{
+			ReturnToTitle("Connection lost or failed. Press Space to retry.");
+			input_.EndFrame();
+			return;
+		}
+		throw;
+	}
 	if (TitleScene* title = dynamic_cast<TitleScene*>(scene_.get()))
 	{
 		if (input_.WasPressed(' ') && !title->IsConnecting())

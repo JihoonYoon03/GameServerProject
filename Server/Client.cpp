@@ -87,36 +87,37 @@ void Client::QueueSend(Net::PacketData& data)
     m_qPendingSend.push(data);
 }
 
-void Client::FlushSend()
+bool Client::FlushSend()
 {
+    if (m_TCPSocket == INVALID_SOCKET)
+        return false;
+
     while (!m_qPendingSend.empty())
     {
-        Net::PacketData packet = m_qPendingSend.front();
+        const Net::PacketData& packet = m_qPendingSend.front();
 
         //얼마만큼 보냈는지 계속해서 기록
         int retval = send(
-            m_TCPSocket, 
+            m_TCPSocket,
             (char*)&packet.bytes[m_nSendOffset],
-            packet.bytes.size() - m_nSendOffset,
+            static_cast<int>(packet.bytes.size() - m_nSendOffset),
             0
         );
         if (retval == SOCKET_ERROR)
         {
-            err_display("Client::FlushSend() send()");
             int err = WSAGetLastError();
             if (err == WSAEWOULDBLOCK)
             {
                 //송신 버퍼에 여유 없음
-                return;
+                return true;
             }
-            else
-            {
-                //다른 에러 처리
-            }
+            err_display("Client::FlushSend() send()");
+            return false;
         }
-         
-        m_nSendOffset += retval;
+        if (retval <= 0)
+            return false;
 
+        m_nSendOffset += static_cast<std::size_t>(retval);
 
         //데이터 전부 전송 완료 시, 오프셋 초기화 후 큐 맨 앞을 pop
         if (m_nSendOffset == packet.bytes.size())
@@ -125,6 +126,7 @@ void Client::FlushSend()
             m_qPendingSend.pop();
         }
     }
+    return true;
 }
 
 void Client::SetMatchContext(Net::MatchContext context, Net::MembershipId membershipId)

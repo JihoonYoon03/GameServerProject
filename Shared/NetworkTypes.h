@@ -42,6 +42,7 @@ namespace Net
 	inline constexpr std::uint16_t StationaryTargetCount = 2;
 	inline constexpr std::uint16_t MaxTargets = MovingTargetLimit + OrbitTargetCount + StationaryTargetCount;
 	inline constexpr std::uint16_t MaxRooms = 64;
+	inline constexpr std::size_t MaxRoomNameBytes = 32;
 	inline constexpr std::uint32_t ServerTickRate = 30;
 	inline constexpr float PlayerMoveSpeed = 10.0f / 3.6f;
 	inline constexpr float PlayerHalfExtent = 0.25f;

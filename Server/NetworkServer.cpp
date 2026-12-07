@@ -247,12 +247,12 @@ void NetworkServer::FlushSendQueue()
 	}
 }
 
-void NetworkServer::SendTcpPending(Client& client)
+bool NetworkServer::SendTcpPending(Client& client)
 {
-	// 윤지훈 수정 필요: Client::FlushSend의 연결 오류에서 송신 위치에 -1을 더하지 않도록 처리한다.
-	// Client가 보관한 부분 송신 위치부터 이어서 전송한다.
-	if (client.GetTCPSocket() != INVALID_SOCKET && client.HasPendingSend())
-		client.FlushSend();
+	if (client.GetTCPSocket() == INVALID_SOCKET)
+		return false;
+	// Client가 보관한 부분 송신 위치부터 이어서 전송하고, 치명적 송신 오류 시 연결을 정리한다.
+	return !client.HasPendingSend() || client.FlushSend();
 }
 
 
@@ -702,7 +702,12 @@ void NetworkServer::NetworkLoop(const std::function<bool()>& shouldStop)
 			}
 			if (m_bStopRequested)
 				break;
-			SendTcpPending(client);
+			if (!SendTcpPending(client))
+			{
+				const Net::SessionToken token = client.GetSessionToken();
+				OnClientDisconnected(token);
+				continue;
+			}
 			++i;
 		}
 	}

@@ -45,7 +45,7 @@ namespace Net
 	inline constexpr std::uint32_t ServerTickRate = 30;
 	inline constexpr float PlayerMoveSpeed = 10.0f / 3.6f;
 	inline constexpr float PlayerHalfExtent = 0.25f;
-	inline constexpr std::uint32_t MatchDurationMs = 120000;
+	inline constexpr std::uint32_t MatchDurationMs = 40000;
 	inline constexpr std::uint32_t TargetLifetimeMs = 3000;
 	inline constexpr std::uint32_t OrbitPeriodMs = 2000;
 	inline constexpr std::uint32_t OrbitLifetimeMs = OrbitPeriodMs * 3;
